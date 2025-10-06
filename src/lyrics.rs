@@ -1,7 +1,6 @@
 use std::str::FromStr;
 
 use crate::lrclib::LrclibResponse;
-use crate::spotify::LyricResponse;
 
 pub struct PreparedLyrics {
     kind: LyricsKind,
@@ -21,63 +20,6 @@ struct TimedLine {
 }
 
 impl PreparedLyrics {
-    pub fn from_color_lyrics(response: LyricResponse) -> Self {
-        let sync_type = response.sync_type.to_uppercase();
-
-        match sync_type.as_str() {
-            "LINE_SYNCED" | "SYLLABLE_SYNCED" | "WORD_SYNCED" => {
-                let mut lines: Vec<TimedLine> = response
-                    .lines
-                    .into_iter()
-                    .filter_map(|line| {
-                        let text = line.words.trim().to_string();
-                        if text.is_empty() {
-                            return None;
-                        }
-
-                        let start = line.start_time_ms?;
-                        Some(TimedLine {
-                            start_ms: start,
-                            end_ms: line.end_time_ms,
-                            text,
-                        })
-                    })
-                    .collect();
-
-                if lines.is_empty() {
-                    return Self {
-                        kind: LyricsKind::Empty,
-                    };
-                }
-
-                lines.sort_by_key(|line| line.start_ms);
-                set_line_endings(&mut lines);
-
-                Self {
-                    kind: LyricsKind::LineSynced(lines),
-                }
-            }
-            _ => {
-                let unsynced: Vec<String> = response
-                    .lines
-                    .into_iter()
-                    .map(|line| line.words.trim().to_string())
-                    .filter(|text| !text.is_empty())
-                    .collect();
-
-                if unsynced.is_empty() {
-                    Self {
-                        kind: LyricsKind::Empty,
-                    }
-                } else {
-                    Self {
-                        kind: LyricsKind::Unsynced(unsynced),
-                    }
-                }
-            }
-        }
-    }
-
     pub fn current_line<'a>(&'a self, progress_ms: u64, duration_ms: u64) -> Option<&'a str> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => {
@@ -88,14 +30,6 @@ impl PreparedLyrics {
                 let idx = self.highlight_index(progress_ms, duration_ms)?;
                 lines.get(idx).map(|line| line.as_str())
             }
-            LyricsKind::Empty => None,
-        }
-    }
-
-    pub fn first_line(&self) -> Option<&str> {
-        match &self.kind {
-            LyricsKind::LineSynced(lines) => lines.first().map(|line| line.text.as_str()),
-            LyricsKind::Unsynced(lines) => lines.first().map(|line| line.as_str()),
             LyricsKind::Empty => None,
         }
     }
@@ -185,6 +119,17 @@ impl PreparedLyrics {
     }
 }
 
+#[cfg(test)]
+impl PreparedLyrics {
+    pub fn first_line(&self) -> Option<&str> {
+        match &self.kind {
+            LyricsKind::LineSynced(lines) => lines.first().map(|line| line.text.as_str()),
+            LyricsKind::Unsynced(lines) => lines.first().map(|line| line.as_str()),
+            LyricsKind::Empty => None,
+        }
+    }
+}
+
 fn parse_lrc(lrc: &str) -> Vec<TimedLine> {
     let mut lines = Vec::new();
 
@@ -249,29 +194,27 @@ fn set_line_endings(lines: &mut [TimedLine]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spotify::{LyricLine, LyricResponse};
 
-    fn sample_line_synced() -> LyricResponse {
-        LyricResponse {
-            sync_type: "LINE_SYNCED".to_string(),
-            lines: vec![
-                LyricLine {
-                    start_time_ms: Some(0),
-                    end_time_ms: Some(4000),
-                    words: "First line".to_string(),
+    fn sample_line_synced() -> PreparedLyrics {
+        PreparedLyrics {
+            kind: LyricsKind::LineSynced(vec![
+                TimedLine {
+                    start_ms: 0,
+                    end_ms: Some(4000),
+                    text: "First line".to_string(),
                 },
-                LyricLine {
-                    start_time_ms: Some(4000),
-                    end_time_ms: Some(8000),
-                    words: "Second line".to_string(),
+                TimedLine {
+                    start_ms: 4000,
+                    end_ms: Some(8000),
+                    text: "Second line".to_string(),
                 },
-            ],
+            ]),
         }
     }
 
     #[test]
     fn current_line_tracks_progress_for_synced_lyrics() {
-        let prepared = PreparedLyrics::from_color_lyrics(sample_line_synced());
+        let prepared = sample_line_synced();
 
         assert_eq!(prepared.current_line(1500, 8000), Some("First line"));
         assert_eq!(prepared.current_line(6000, 8000), Some("Second line"));
@@ -279,34 +222,19 @@ mod tests {
 
     #[test]
     fn first_line_fallback_for_synced_lyrics() {
-        let prepared = PreparedLyrics::from_color_lyrics(sample_line_synced());
+        let prepared = sample_line_synced();
         assert_eq!(prepared.first_line(), Some("First line"));
     }
 
     #[test]
     fn unsynced_lyrics_are_evenly_distributed() {
-        let response = LyricResponse {
-            sync_type: "UNSYNCED".to_string(),
-            lines: vec![
-                LyricLine {
-                    start_time_ms: None,
-                    end_time_ms: None,
-                    words: "Alpha".to_string(),
-                },
-                LyricLine {
-                    start_time_ms: None,
-                    end_time_ms: None,
-                    words: "Beta".to_string(),
-                },
-                LyricLine {
-                    start_time_ms: None,
-                    end_time_ms: None,
-                    words: "Gamma".to_string(),
-                },
-            ],
+        let prepared = PreparedLyrics {
+            kind: LyricsKind::Unsynced(vec![
+                "Alpha".to_string(),
+                "Beta".to_string(),
+                "Gamma".to_string(),
+            ]),
         };
-
-        let prepared = PreparedLyrics::from_color_lyrics(response);
         assert_eq!(prepared.current_line(0, 9000), Some("Alpha"));
         assert_eq!(prepared.current_line(4500, 9000), Some("Beta"));
         assert_eq!(prepared.current_line(8999, 9000), Some("Gamma"));
@@ -314,11 +242,9 @@ mod tests {
 
     #[test]
     fn empty_lyrics_yield_none() {
-        let response = LyricResponse {
-            sync_type: "LINE_SYNCED".to_string(),
-            lines: vec![],
+        let prepared = PreparedLyrics {
+            kind: LyricsKind::Empty,
         };
-        let prepared = PreparedLyrics::from_color_lyrics(response);
         assert!(prepared.is_empty());
         assert_eq!(prepared.current_line(0, 1000), None);
         assert_eq!(prepared.first_line(), None);
