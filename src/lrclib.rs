@@ -1,3 +1,5 @@
+//! Asynchronous client for retrieving lyrics from the LRCLIB API.
+
 use anyhow::{Context, Result};
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -5,20 +7,26 @@ use serde::Deserialize;
 use crate::lyrics::PreparedLyrics;
 use crate::playback::PlaybackState;
 
+/// Thin wrapper around `reqwest` that fetches lyrics data from LRCLIB.
 pub struct LrclibClient {
     http: reqwest::Client,
 }
 
 impl LrclibClient {
+    /// Builds a new client with a static user agent string.
     pub fn new() -> Self {
         Self {
             http: reqwest::Client::builder()
-                .user_agent("spotify-lyrics-cli/0.1.0")
+                .user_agent("mpris-lyrics-cli/0.1.0 (https://github.com/cmizzi/mpris-lyrics-cli)")
                 .build()
                 .expect("failed to build LRCLIB client"),
         }
     }
 
+    /// Retrieves lyrics for the provided playback state.
+    ///
+    /// Returns `Ok(None)` when LRCLIB has no data for the requested track, or
+    /// when the playback metadata is insufficient to look up a song.
     pub async fn lyrics_for(&self, playback: &PlaybackState) -> Result<Option<PreparedLyrics>> {
         if playback.track_name.trim().is_empty() {
             return Ok(None);
@@ -78,9 +86,12 @@ impl LrclibClient {
 }
 
 #[derive(Debug, Deserialize)]
+/// Minimal LRCLIB payload containing synced and unsynced lyrics variants.
 pub struct LrclibResponse {
     #[serde(rename = "syncedLyrics")]
+    /// Raw LRC formatted lyrics with per-line timestamps.
     pub synced_lyrics: Option<String>,
     #[serde(rename = "plainLyrics")]
+    /// Fallback plain-text lyrics when no timestamps are available.
     pub plain_lyrics: Option<String>,
 }

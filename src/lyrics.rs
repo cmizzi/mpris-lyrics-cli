@@ -1,7 +1,10 @@
+//! Helpers for normalising and presenting lyric data.
+
 use std::str::FromStr;
 
 use crate::lrclib::LrclibResponse;
 
+/// Representation of lyrics ready for playback highlighting.
 pub struct PreparedLyrics {
     kind: LyricsKind,
 }
@@ -13,6 +16,7 @@ enum LyricsKind {
 }
 
 #[derive(Clone)]
+/// Single lyric line with optional timing metadata.
 struct TimedLine {
     start_ms: u64,
     end_ms: Option<u64>,
@@ -20,6 +24,12 @@ struct TimedLine {
 }
 
 impl PreparedLyrics {
+    /// Returns the lyric line that should be highlighted for the given
+    /// progress.
+    ///
+    /// `progress_ms` is the current playback position, and `duration_ms` is the
+    /// total track length. The fallback behaviour for unsynced lyrics uses the
+    /// duration to interpolate progress between lines.
     pub fn current_line<'a>(&'a self, progress_ms: u64, duration_ms: u64) -> Option<&'a str> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => {
@@ -34,10 +44,12 @@ impl PreparedLyrics {
         }
     }
 
+    /// Indicates whether any lyrics were found for the track.
     pub fn is_empty(&self) -> bool {
         matches!(self.kind, LyricsKind::Empty)
     }
 
+    /// Returns all lyric lines in display order.
     pub fn lines_vec(&self) -> Vec<String> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => lines.iter().map(|line| line.text.clone()).collect(),
@@ -46,6 +58,7 @@ impl PreparedLyrics {
         }
     }
 
+    /// Calculates which lyric index should be highlighted.
     pub fn highlight_index(&self, progress_ms: u64, duration_ms: u64) -> Option<usize> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => {
@@ -87,6 +100,7 @@ impl PreparedLyrics {
         }
     }
 
+    /// Builds a prepared set of lyrics from the LRCLIB API payload.
     pub fn from_lrclib(response: &LrclibResponse) -> Self {
         if let Some(ref lrc) = response.synced_lyrics {
             let mut lines = parse_lrc(lrc);
@@ -121,6 +135,7 @@ impl PreparedLyrics {
 
 #[cfg(test)]
 impl PreparedLyrics {
+    /// Returns the first lyric line when running in tests.
     pub fn first_line(&self) -> Option<&str> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => lines.first().map(|line| line.text.as_str()),
@@ -130,6 +145,7 @@ impl PreparedLyrics {
     }
 }
 
+/// Parses an LRCLIB synced lyric block into individual timed lines.
 fn parse_lrc(lrc: &str) -> Vec<TimedLine> {
     let mut lines = Vec::new();
 
@@ -169,6 +185,7 @@ fn parse_lrc(lrc: &str) -> Vec<TimedLine> {
     lines
 }
 
+/// Converts an LRC-style timestamp into milliseconds.
 fn parse_timestamp(tag: &str) -> Option<u64> {
     let mut parts = tag.split(':');
     let minutes = parts.next()?;
@@ -181,6 +198,7 @@ fn parse_timestamp(tag: &str) -> Option<u64> {
     Some(total_ms)
 }
 
+/// Populates missing end timestamps using the start of the next line.
 fn set_line_endings(lines: &mut [TimedLine]) {
     for idx in 0..lines.len() {
         if lines[idx].end_ms.is_none() {

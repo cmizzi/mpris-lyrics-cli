@@ -929,6 +929,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mpris-lyrics-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "log",
+ "mpris",
+ "pretty_env_logger",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "native-tls"
 version = "0.2.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1373,21 +1388,6 @@ checksum = "233504af464074f9d066d7b5416c5f9b894a5862a6506e306f7b816cdd6f1807"
 dependencies = [
  "libc",
  "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "spotify-lyrics-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "log",
- "mpris",
- "pretty_env_logger",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

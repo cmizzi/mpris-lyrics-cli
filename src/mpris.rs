@@ -1,17 +1,32 @@
-use anyhow::{Context, Result};
-use mpris::{PlaybackStatus, PlayerFinder};
+//! Helpers for talking to desktop media players through the MPRIS DBus API.
 
 use crate::playback::PlaybackState;
 
+#[cfg(target_os = "linux")]
+use anyhow::{Context, Result};
+#[cfg(target_os = "linux")]
+use mpris::{PlaybackStatus, PlayerFinder};
+
+#[cfg(not(target_os = "linux"))]
+use anyhow::{Result, anyhow};
+
+#[cfg(target_os = "linux")]
+/// MPRIS-backed playback client available on Linux systems.
 pub struct MprisClient {
     player_name: String,
 }
 
+#[cfg(target_os = "linux")]
 impl MprisClient {
+    /// Creates a new client bound to the provided MPRIS player name.
     pub fn new(player_name: String) -> Result<Self> {
         Ok(Self { player_name })
     }
 
+    /// Fetches the current playback state for the configured MPRIS player.
+    ///
+    /// Returns `Ok(None)` when the player is not available on the session
+    /// bus, or when mandatory metadata fields are missing.
     pub async fn current_playback(&self) -> Result<Option<PlaybackState>> {
         let finder = PlayerFinder::new().context("failed to connect to MPRIS bus")?;
         let player = match finder.find_by_name(&self.player_name) {
@@ -68,5 +83,26 @@ impl MprisClient {
             duration_ms,
             is_playing: matches!(status, PlaybackStatus::Playing),
         }))
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+/// Placeholder client for non-Linux platforms where MPRIS is unavailable.
+pub struct MprisClient {
+    _player_name: String,
+}
+
+#[cfg(not(target_os = "linux"))]
+impl MprisClient {
+    /// Creates a stub client that carries the requested player name.
+    pub fn new(player_name: String) -> Result<Self> {
+        Ok(Self {
+            _player_name: player_name,
+        })
+    }
+
+    /// Always returns an error because MPRIS is Linux-only.
+    pub async fn current_playback(&self) -> Result<Option<PlaybackState>> {
+        Err(anyhow!("MPRIS is only supported on Linux"))
     }
 }

@@ -1,3 +1,5 @@
+//! Command-line interface for the `mpris-lyrics-cli` application.
+
 mod lrclib;
 mod lyrics;
 mod mpris;
@@ -9,13 +11,14 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::Parser;
 use log::debug;
-use lyrics::PreparedLyrics;
 use lrclib::LrclibClient;
+use lyrics::PreparedLyrics;
 use mpris::MprisClient;
 use playback::PlaybackState;
 use tokio::time::sleep;
 
 #[derive(Debug, Parser)]
+/// Command-line arguments accepted by the CLI.
 #[command(author, version, about = "Stream lyrics from your local MPRIS player", long_about = None)]
 struct Cli {
     /// DBus player name exposed via MPRIS (e.g. spotify, spotifyd, vlc)
@@ -44,6 +47,7 @@ struct Cli {
 }
 
 #[tokio::main]
+/// Entry point for the CLI.
 async fn main() -> Result<()> {
     pretty_env_logger::init();
 
@@ -58,6 +62,7 @@ async fn main() -> Result<()> {
     }
 }
 
+/// Fetches a single lyric snapshot and prints it to stdout.
 async fn run_once(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> Result<()> {
     let playback = match mpris.current_playback().await? {
         Some(playback) => playback,
@@ -86,6 +91,7 @@ async fn run_once(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> Res
     Ok(())
 }
 
+/// Continuously polls playback and emits lyric updates.
 async fn stream_loop(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> Result<()> {
     let poll = Duration::from_millis(args.poll_ms.max(200));
     let mut cached: Option<CachedLyrics> = None;
@@ -151,6 +157,7 @@ async fn stream_loop(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> 
     }
 }
 
+/// Formats a single-line lyric output.
 fn format_output(show_track: bool, playback: &PlaybackState, line: &str) -> String {
     if show_track {
         let header = track_header(playback);
@@ -160,6 +167,7 @@ fn format_output(show_track: bool, playback: &PlaybackState, line: &str) -> Stri
     }
 }
 
+/// Renders a multi-line lyric block with highlighting for the active line.
 fn render_block(
     show_track: bool,
     playback: &PlaybackState,
@@ -194,6 +202,7 @@ fn render_block(
     Some(output)
 }
 
+/// Builds the fallback text when no lyrics are available.
 fn fallback_display(show_track: bool, playback: &PlaybackState, idle_text: &str) -> String {
     if show_track {
         let header = track_header(playback);
@@ -203,6 +212,7 @@ fn fallback_display(show_track: bool, playback: &PlaybackState, idle_text: &str)
     }
 }
 
+/// Returns a user-facing header describing the current track.
 fn track_header(playback: &PlaybackState) -> String {
     let artists = playback.artists.join(", ");
     if artists.is_empty() {
@@ -212,11 +222,13 @@ fn track_header(playback: &PlaybackState) -> String {
     }
 }
 
+/// Cached lyrics for the currently tracked song.
 struct CachedLyrics {
     track_key: String,
     lyrics: PreparedLyrics,
 }
 
+/// Prints a string if it differs from the previous output, optionally clearing the screen first.
 fn maybe_print(last_output: &mut Option<String>, next: &str, clear_screen: bool) -> Result<()> {
     if last_output.as_deref() != Some(next) {
         if clear_screen {
