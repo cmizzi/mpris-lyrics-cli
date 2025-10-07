@@ -39,10 +39,10 @@ impl LrclibClient {
             ("artist_name".to_string(), artist),
         ];
 
-        if let Some(album) = &playback.album_name {
-            if !album.is_empty() {
-                query.push(("album_name".to_string(), album.clone()));
-            }
+        if let Some(album) = &playback.album_name
+            && !album.is_empty()
+        {
+            query.push(("album_name".to_string(), album.clone()));
         }
 
         if playback.duration_ms > 0 {

@@ -30,7 +30,7 @@ impl PreparedLyrics {
     /// `progress_ms` is the current playback position, and `duration_ms` is the
     /// total track length. The fallback behaviour for unsynced lyrics uses the
     /// duration to interpolate progress between lines.
-    pub fn current_line<'a>(&'a self, progress_ms: u64, duration_ms: u64) -> Option<&'a str> {
+    pub fn current_line(&self, progress_ms: u64, duration_ms: u64) -> Option<&str> {
         match &self.kind {
             LyricsKind::LineSynced(lines) => {
                 let idx = self.highlight_index(progress_ms, duration_ms)?;
@@ -201,10 +201,10 @@ fn parse_timestamp(tag: &str) -> Option<u64> {
 /// Populates missing end timestamps using the start of the next line.
 fn set_line_endings(lines: &mut [TimedLine]) {
     for idx in 0..lines.len() {
-        if lines[idx].end_ms.is_none() {
-            if let Some(next) = lines.get(idx + 1) {
-                lines[idx].end_ms = Some(next.start_ms);
-            }
+        if lines[idx].end_ms.is_none()
+            && let Some(next) = lines.get(idx + 1)
+        {
+            lines[idx].end_ms = Some(next.start_ms);
         }
     }
 }

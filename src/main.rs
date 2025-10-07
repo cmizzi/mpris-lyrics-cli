@@ -78,7 +78,7 @@ async fn run_once(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> Res
         let line = prepared
             .as_ref()
             .and_then(|lyrics| lyrics.current_line(playback.progress_ms, playback.duration_ms))
-            .unwrap_or_else(|| args.idle_text.as_str());
+            .unwrap_or(args.idle_text.as_str());
         format_output(args.show_track, &playback, line)
     } else {
         prepared
@@ -126,7 +126,7 @@ async fn stream_loop(mpris: &MprisClient, lrclib: &LrclibClient, args: &Cli) -> 
                                     .lyrics
                                     .current_line(playback.progress_ms, playback.duration_ms)
                             })
-                            .unwrap_or_else(|| args.idle_text.as_str());
+                            .unwrap_or(args.idle_text.as_str());
 
                         let output = format_output(args.show_track, &playback, line);
                         maybe_print(&mut last_output, &output, false)?;

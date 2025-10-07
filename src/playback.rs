@@ -25,10 +25,10 @@ impl PlaybackState {
     /// Prefers the track identifier when provided, otherwise falls back to a
     /// combination of track and album names.
     pub fn cache_key(&self) -> String {
-        if let Some(id) = &self.track_id {
-            if !id.is_empty() {
-                return id.clone();
-            }
+        if let Some(id) = &self.track_id
+            && !id.is_empty()
+        {
+            return id.clone();
         }
         format!(
             "{}|{}",
